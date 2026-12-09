@@ -237,10 +237,19 @@ class CanvasResults:
         if any(enrollment.type == "StudentEnrollment" for enrollment in self._course.get_enrollments(user_id=self._user.id)):
             self._log.info(f'  🧑‍🎓 Current user ({self._user}) is enrolled in {self._course.name} as a Student')
 
-            self._students = {u.sis_user_id: u
-                              for u in self._course.get_users(enrollment_type=["student"], enrollment_state=["active"])
-                              if u.id == self._user.id
-                              }
+            sis_id: str | None = getattr(self._user, 'sis_user_id', None)
+            if not sis_id:
+                self._log.debug(f'    ❌ User account does not have an SIS ID field')
+                profile = self._user.get_profile(user_id=self._user.id)
+                # Either extract the provided SIS_USER_ID or select the login_id property if there is no value in sis_user_id
+                sis_id = profile.get('sis_user_id') or profile.get('login_id')
+                # If both values do not exist (or are None), then raise an exception
+                if not sis_id: raise ValueError(f'{self.__class__.__name__}.select_students(): Canvas will not provide SIS ID for the student user "{self._user.sortable_name}"')
+
+                self._log.debug(f'    🆔 Found user ID: {sis_id}')
+
+            self._students = {sis_id: self._user}
+
         else:
             self._log.info(f'  🧑‍🏫 Current user ({self._user}) is enrolled in course as a Teacher')
 
@@ -267,8 +276,8 @@ class CanvasResults:
             if len(self._students) == 0: raise LookupError(f'No students match provided filters: student_filter({', '.join(student_filter or [])}) section_filter({', '.join(section_filter or [])})')
 
         self._log.info(f'  ✅ Selected {len(self._students)} enrolled students')
-        for student in self._students.values():
-            self._log.debug(f'    🧑‍🎓 Student details: {student}')
+        for s_id, student in self._students.items():
+            self._log.debug(f'    🧑‍🎓 Student details: {student.sortable_name} ({s_id})')
 
         self._set_state(CanvasResults._State.StudentsSelected)
 
@@ -294,7 +303,11 @@ class CanvasResults:
 
         self._log.info(f'Downloading Assignment results from {self._course.name}')
 
-        # Map Canvas Student ID to actual Student ID (SIS ID)
+        if not self._students:
+            # self._students contains selected students to download, this means that the user is a Teacher and can download multiple results
+            pass
+
+        # Map Canvas Student ID to actual Student ID (SIS ID) - will be empty dictionary if this is a student
         student_id_map: dict[int, str] = {student.id: student_sis_id for student_sis_id, student in self._students.items()}
         # Map Canvas Assignment ID to the actual assignment details
         assign_by_id: dict[int, canvasapi.assignment.Assignment] = {assignment.id: assignment for assignment in self._all_assignments.values() if assignment.name in assignment_names}
@@ -322,7 +335,7 @@ class CanvasResults:
             count += 1
             yield {'increment': 1, 'count': count, 'total': total_results, 'percentage': count / total_results, 'student_id': student_id, 'assignment_name': assignment_name, 'score': score}
 
-        for student in self._students.keys(): self._log.debug(f'Student({self._students[student].sis_user_id}) Results({self._gradebook[self._students[student].sis_user_id]})')
+        for student in self._students.keys(): self._log.debug(f'Student({student}) Results({self._gradebook[student]})')
 
     @validate_call(config=ConfigDict(arbitrary_types_allowed=True))
     def upload_gradebook(self, results: CanvasUploadData) -> Iterator[int]:

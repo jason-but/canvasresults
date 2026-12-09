@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "canvasresults"
 version = "0.0.1"
 authors = [
-  { name="Jason But", email="jbut@swin.edu.au" },
+  { name="Jason But ", email="jbut@swin.edu.au" },
 ]
 description = "Pending"
 readme = "README.md"

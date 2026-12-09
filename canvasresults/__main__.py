@@ -88,7 +88,7 @@ def test_module(arguments: argparse.Namespace) -> None:
     # return
     print('\n── Downloading Gradebook ───────────────────────────────────────────────────')
     for result in canvas.download_gradebook(assignment_names=arguments.assignment):
-        print(f'\r\033[2KDownloading: {result['percentage']:6.2%}% ({result['count']}/{result['total']}) {result['student_id']} - {result['assignment_name']}', end='', flush=True)
+        print(f'\r\033[2KDownloading: {result['percentage']:6.2%} ({result['count']}/{result['total']}) {result['student_id']} - {result['assignment_name']}', end='', flush=True)
 
     print()
 
